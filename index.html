@@ -1,0 +1,727 @@
+<!doctype html>
+<!--
+  PROTÓTIPO DESCARTÁVEL — não faz parte do jogo.
+  Pergunta: realocar atendentes enquanto a sala reage é divertido?
+  Abra com dois cliques. O bloco <script id="sim"> é a simulação pura (sem DOM);
+  o resto da página é só casca para jogar.
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PROTÓTIPO · Minha Agência · Dia 1</title>
+<style>
+  :root { --bg:#f3efe7; --ink:#26233a; --muted:#6f6b7d; --line:#ddd6ca; --card:#fff; --accent:#e8772e; --navy:#29235c; --good:#2e9e6b; --warn:#d99a1e; --bad:#d2493c; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  header { display:flex; align-items:center; gap:14px; padding:10px 16px; background:var(--navy); color:#fff; flex-wrap:wrap; }
+  header .tag { background:var(--accent); font-weight:700; font-size:11px; padding:2px 8px; border-radius:99px; letter-spacing:.04em; }
+  header h1 { font-size:16px; margin:0; font-weight:600; }
+  .stats { display:flex; gap:20px; margin-left:auto; }
+  .stats div { display:flex; flex-direction:column; align-items:flex-end; }
+  .stats small { opacity:.7; font-size:11px; }
+  .stats b { font-size:17px; font-variant-numeric:tabular-nums; }
+  main { display:grid; grid-template-columns:1fr 310px; gap:12px; padding:12px; height:calc(100vh - 58px); }
+  #stage { position:relative; background:#fbf8f3; border-radius:12px; overflow:hidden; min-height:420px; }
+  canvas { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+  .toolbar { position:absolute; left:12px; bottom:12px; display:flex; gap:8px; flex-wrap:wrap; }
+  .group { display:flex; background:rgba(255,255,255,.95); border:1px solid var(--line); border-radius:10px; padding:3px; gap:2px; box-shadow:0 2px 8px rgba(0,0,0,.06); }
+  button { font:inherit; border:0; background:transparent; padding:6px 10px; border-radius:7px; cursor:pointer; color:var(--ink); }
+  button:hover { background:#f1ede6; }
+  button.on { background:var(--navy); color:#fff; }
+  kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 4px; font-size:11px; margin-left:4px; color:var(--muted); background:#fff; }
+  button.on kbd { color:var(--ink); }
+  .legend { position:absolute; right:12px; top:12px; background:rgba(255,255,255,.95); border:1px solid var(--line); border-radius:10px; padding:8px 10px; font-size:12px; display:flex; gap:10px; }
+  .legend[hidden] { display:none; }
+  .legend span::before { content:""; display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; background:var(--c); }
+  aside { display:flex; flex-direction:column; gap:12px; overflow:auto; }
+  .card { background:var(--card); border-radius:12px; padding:12px; }
+  .card h2 { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 8px; font-weight:600; }
+  .staff { display:grid; gap:8px; }
+  .st { border:1px solid var(--line); border-radius:10px; padding:8px 10px; }
+  .st .top { display:flex; justify-content:space-between; align-items:baseline; }
+  .st .place { font-size:12px; color:var(--muted); }
+  .st .trait { font-size:12px; color:var(--muted); margin:2px 0 6px; }
+  .bar { height:6px; background:#eee; border-radius:3px; overflow:hidden; margin-bottom:6px; }
+  .bar i { display:block; height:100%; transition:width .2s; }
+  .places { display:flex; gap:4px; flex-wrap:wrap; }
+  .places button { font-size:12px; padding:3px 7px; border:1px solid var(--line); }
+  .places button.here { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .desks label { display:flex; justify-content:space-between; align-items:center; margin:4px 0; font-size:13px; }
+  select { font:inherit; padding:2px 4px; border-radius:6px; border:1px solid var(--line); }
+  #log { list-style:none; margin:0; padding:0; font-size:13px; display:flex; flex-direction:column; gap:6px; }
+  #log li { border-left:3px solid var(--line); padding-left:8px; }
+  #log li.bad { border-color:var(--bad); } #log li.good { border-color:var(--good); } #log li.warn { border-color:var(--warn); } #log li.me { border-color:var(--navy); color:var(--muted); }
+  #log time { color:var(--muted); font-variant-numeric:tabular-nums; margin-right:6px; }
+  .modal { position:fixed; inset:0; background:rgba(41,35,92,.5); display:grid; place-items:center; z-index:10; padding:16px; }
+  .modal[hidden] { display:none; }
+  .sheet { background:#fff; border-radius:16px; padding:22px 26px; max-width:600px; width:100%; max-height:calc(100vh - 32px); overflow:auto; }
+  .sheet h2 { margin:0 0 4px; font-size:20px; }
+  .sheet p, .sheet li { color:#3d3a4d; }
+  .sheet ul { padding-left:18px; margin:8px 0; }
+  .sheet .q { background:#fbf1e7; border-left:3px solid var(--accent); padding:8px 12px; border-radius:6px; margin:10px 0; }
+  .sheet .row { display:flex; gap:8px; margin-top:16px; flex-wrap:wrap; align-items:center; }
+  .sheet .primary { background:var(--accent); color:#fff; font-weight:600; padding:9px 16px; }
+  .sheet .ghost { border:1px solid var(--line); padding:9px 14px; }
+  .sheet label.opt { display:flex; gap:8px; align-items:center; margin-top:12px; font-size:13px; }
+  table.sum { width:100%; border-collapse:collapse; margin:12px 0; font-variant-numeric:tabular-nums; }
+  table.sum th, table.sum td { padding:4px 6px; border-bottom:1px solid #f0ece5; text-align:right; }
+  table.sum th:first-child, table.sum td:first-child { text-align:left; color:var(--muted); font-weight:400; }
+  table.sum thead th { font-size:12px; color:var(--muted); font-weight:600; }
+  @media (max-width:900px) { main { grid-template-columns:1fr; height:auto; } #stage { height:62vh; } }
+</style>
+</head>
+<body>
+<header>
+  <span class="tag">PROTÓTIPO</span>
+  <h1>Minha Agência · Dia 1</h1>
+  <div class="stats">
+    <div><small>Horário</small><b id="clock">08:00</b></div>
+    <div><small>Reputação</small><b id="rep">50</b></div>
+    <div><small>Resolvidos</small><b id="ok">0</b></div>
+    <div><small>Na fila</small><b id="queue">0</b></div>
+    <div><small>Desistências</small><b id="left">0</b></div>
+    <div><small>Espera média</small><b id="avg">–</b></div>
+  </div>
+</header>
+<main>
+  <section id="stage">
+    <canvas id="cv"></canvas>
+    <div class="legend" id="legend" hidden></div>
+    <div class="toolbar">
+      <div class="group" id="speed">
+        <button data-speed="0" title="Pausar">Pausar<kbd>espaço</kbd></button>
+        <button data-speed="1">1×</button>
+        <button data-speed="2">2×</button>
+        <button data-speed="4">4×</button>
+      </div>
+      <div class="group" id="layers">
+        <button data-layer="none">Sem camada<kbd>0</kbd></button>
+        <button data-layer="wait">Espera<kbd>1</kbd></button>
+        <button data-layer="energy">Energia<kbd>2</kbd></button>
+      </div>
+    </div>
+  </section>
+  <aside>
+    <div class="card"><h2>Equipe · arraste na sala ou use os botões</h2><div class="staff" id="staff"></div></div>
+    <div class="card desks"><h2>O que cada guichê chama</h2><div id="desks"></div></div>
+    <div class="card"><h2>Agora na unidade</h2><ol id="log"></ol></div>
+  </aside>
+</main>
+
+<div class="modal" id="intro">
+  <div class="sheet">
+    <h2>Minha Agência · protótipo do dia 1</h2>
+    <p class="q"><b>A pergunta deste protótipo:</b> realocar atendentes enquanto a sala reage é divertido?</p>
+    <ul>
+      <li>É segunda-feira, das 8h ao meio-dia. Cerca de 40 pessoas vão chegar.</li>
+      <li>Você tem <b>Ana</b>, <b>Leo</b> e <b>Carla</b>, 3 guichês, a retaguarda e a copa. Arraste cada um para onde quiser.</li>
+      <li>Na <b>retaguarda</b>, a pessoa liga para quem está na fila e resolve documentos faltando antes da chamada.</li>
+      <li>Atendente cansado atende mais devagar e erra. Na <b>copa</b>, recupera a energia.</li>
+      <li>Quem espera demais vai embora. Sem senha na TV, quem está distraído perde a vez.</li>
+      <li>Pausado (<kbd>espaço</kbd>), você ainda pode dar ordens. <kbd>1</kbd> e <kbd>2</kbd> ligam as camadas de espera e de energia.</li>
+    </ul>
+    <label class="opt"><input type="checkbox" id="gaf-intro" /> Com senha na TV (GAF Light), para comparar</label>
+    <div class="row"><button class="primary" id="start">Começar o dia</button></div>
+  </div>
+</div>
+
+<div class="modal" id="end" hidden>
+  <div class="sheet">
+    <h2>Fim do expediente</h2>
+    <p id="end-lead"></p>
+    <table class="sum" id="sum"></table>
+    <p style="font-size:13px;color:var(--muted)">Para avaliar o protótipo: você mexeu na equipe sem ninguém mandar? Consegue contar o que aconteceu na manhã?</p>
+    <label class="opt"><input type="checkbox" id="gaf-end" /> Com senha na TV (GAF Light)</label>
+    <div class="row">
+      <button class="primary" id="again">Jogar o mesmo dia de novo</button>
+      <button class="ghost" id="other">Outro dia (novas chegadas)</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== SIMULAÇÃO (pura, sem DOM) ===================== -->
+<script id="sim">
+const Sim = (() => {
+  const STEP = 0.1; // minutos de jogo por passo
+  const OPEN = 240; // 8h às 12h
+  const HARD = 300; // depois das 13h, quem sobrou desiste
+  const SERVICE = {
+    cadastro: { label: "Cadastro", base: 12, letter: "A" },
+    segunda: { label: "Segunda via", base: 8, letter: "B" },
+  };
+  // Números de balanceamento, num lugar só.
+  const TUNE = {
+    arrivals: [6, 6, 11, 10], // chegadas por hora, das 8h às 11h (+ grupo de 5 às 10h20)
+    fatigue: 1.5, // cansaço alonga o atendimento: × (1 + fatigue · (1 − energia)²)
+    rest: 8, // energia recuperada por minuto na copa
+    errorBelow: 40, // abaixo desta energia o atendente pode errar
+    drainServe: 0.45, drainIdle: 0.06, drainQueue: 0.022, // gasto de energia por minuto
+    backEvery: 4, // minutos por pendência conferida na retaguarda
+  };
+  const NAMES = ["Bia", "Rui", "Lia", "Davi", "Célia", "Ivo"];
+  const STAFF = [
+    { id: "ana", name: "Ana", f: true, skill: { cadastro: 0.85, segunda: 1.25 }, trait: "Rápida no cadastro. Fila longa cansa a Ana mais depressa." },
+    { id: "leo", name: "Leo", f: false, skill: { cadastro: 1.25, segunda: 0.85 }, trait: "Rápido na segunda via. Rende mais quando a fila está curta." },
+    { id: "carla", name: "Carla", f: true, skill: { cadastro: 1.05, segunda: 1.05 }, trait: "Faz de tudo. Cada troca de posto custa energia a ela." },
+  ];
+  const DESKS = ["g1", "g2", "g3"];
+  const PLACE = { g1: "Guichê 01", g2: "Guichê 02", g3: "Guichê 03", back: "Retaguarda", break: "Copa", walk: "A caminho" };
+
+  const clockOf = (t) => { const m = Math.floor(8 * 60 + t); return Math.floor(m / 60) + "h" + String(m % 60).padStart(2, "0"); };
+
+  function rng(seed) {
+    let s = seed >>> 0 || 1;
+    return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+  }
+
+  function create(seed, { gaf = false } = {}) {
+    const r = rng(seed);
+    const mk = (arrive, service, group = false) => ({
+      arrive,
+      service: service || (r() < 0.6 ? "cadastro" : "segunda"),
+      patience: 30 + r() * 25,
+      distracted: r() < 0.3,
+      missing: r() < 0.22,
+      group,
+      state: "out", queuedAt: 0, waited: 0, losses: 0, checked: false, fixed: false, outcome: null, desk: null, name: null,
+    });
+    const clients = [];
+    TUNE.arrivals.forEach((n, h) => { for (let k = 0; k < n; k++) clients.push(mk(h * 60 + r() * 60)); });
+    for (let k = 0; k < 5; k++) clients.push(mk(140 + k * 1.2, "segunda", true)); // 10h20: grupo inesperado
+    clients.sort((a, b) => a.arrive - b.arrive);
+    const count = { cadastro: 0, segunda: 0 };
+    clients.forEach((c, i) => { c.id = i; c.ticket = SERVICE[c.service].letter + String(++count[c.service]).padStart(2, "0"); });
+    NAMES.forEach((nm, k) => { clients[Math.floor(((k + 0.5) * clients.length) / NAMES.length)].name = nm; });
+
+    const staff = STAFF.map((d) => ({ ...d, at: null, dest: null, walk: 0, energy: 100, task: null, phase: null, left: 0, miss: false, resume: null, backAcc: 0 }));
+    staff[0].at = "g1"; staff[1].at = "g2"; staff[2].at = "back";
+
+    const S = { seed, gaf, t: 0, clients, staff, desks: { g1: "todos", g2: "todos", g3: "todos" }, rep: 50, credits: 0, log: [], over: false, actions: 0, firstAction: null, closed: false, groupSeen: false };
+    const byId = (id) => staff.find((s) => s.id === id);
+    const who = (c) => c.name || "Cliente " + c.ticket;
+    const tired = (s) => (s.f ? "cansada" : "cansado");
+    const factor = (s) => 1 + TUNE.fatigue * (1 - s.energy / 100) ** 2;
+    const log = (text, kind = "info", key = null, say = null) => S.log.push({ t: S.t, text, kind, key, say });
+    const waiting = () => clients.filter((c) => c.state === "waiting");
+
+    function go(s, place) {
+      if (s.task != null) { // larga quem estava atendendo: volta para a frente da fila
+        const c = clients[s.task];
+        c.state = "waiting"; c.desk = null;
+        s.task = null; s.phase = null;
+      }
+      if (s.id === "carla") s.energy = Math.max(0, s.energy - 6);
+      s.dest = place; s.at = "walk"; s.walk = 1.5;
+    }
+
+    function assign(id, place) {
+      const s = byId(id);
+      if (!s || s.at === place || s.dest === place) return;
+      go(s, place);
+      s.resume = null;
+      S.actions++;
+      if (S.firstAction == null) S.firstAction = S.t;
+      log(`Você mandou ${s.f ? "a" : "o"} ${s.name} para ${PLACE[place] === "Copa" ? "a copa" : PLACE[place] === "Retaguarda" ? "a retaguarda" : "o " + PLACE[place].toLowerCase()}.`, "me");
+    }
+
+    function setFilter(desk, f) {
+      if (S.desks[desk] === f) return;
+      S.desks[desk] = f;
+      S.actions++;
+      if (S.firstAction == null) S.firstAction = S.t;
+    }
+
+    function finish(c, s) {
+      c.state = "done"; c.desk = null; s.task = null; s.phase = null;
+      if (c.missing) {
+        c.outcome = "docs"; S.rep -= 2;
+        log(`${who(c)} saiu sem resolver: faltou um documento. Vai ter que voltar.`, "bad", "c" + c.id, "Faltou documento…");
+      } else if (s.energy < TUNE.errorBelow && r() < (0.35 * (TUNE.errorBelow - s.energy)) / TUNE.errorBelow) {
+        c.outcome = "erro"; S.rep -= 2;
+        log(`${s.name}, ${tired(s)}, errou o atendimento de ${who(c)}. Vai ter que voltar.`, "bad", s.id, "Ops…");
+      } else {
+        c.outcome = "ok"; S.credits += 10;
+        S.rep += c.waited <= 10 ? 1.5 : c.waited <= 20 ? 0.5 : -1;
+        if (c.name) log(`${c.name} resolveu depois de ${Math.round(c.waited)} min de espera.`, c.waited <= 10 ? "good" : "info", "c" + c.id, c.waited <= 10 ? "Rápido!" : null);
+      }
+    }
+
+    function step() {
+      if (S.over) return;
+      S.t += STEP;
+      const t = S.t;
+
+      for (const c of clients) {
+        if (c.state === "out" && c.arrive <= t) {
+          c.state = "waiting"; c.queuedAt = c.arrive;
+          if (c.group && !S.groupSeen) { S.groupSeen = true; log("Chegou um grupo de 5 pessoas para segunda via.", "warn", "c" + c.id, "Viemos juntos!"); }
+          else if (c.name) log(`${c.name} chegou para ${SERVICE[c.service].label.toLowerCase()}.`, "info", "c" + c.id);
+        }
+      }
+
+      for (const s of staff) {
+        if (s.at === "walk") {
+          s.walk -= STEP;
+          s.energy = Math.max(0, s.energy - 0.04 * STEP);
+          if (s.walk <= 0) { s.at = s.dest; s.dest = null; }
+          continue;
+        }
+        const atDesk = DESKS.includes(s.at);
+        const q = waiting().length;
+        if (s.at === "break") {
+          s.energy = Math.min(100, s.energy + TUNE.rest * STEP);
+          if (s.resume && s.energy >= 85) {
+            const back = s.resume; s.resume = null; go(s, back);
+            log(`${s.name} descansou e voltou ao posto.`, "good", s.id, "Pronto!");
+          }
+          continue;
+        }
+        if (atDesk) {
+          const drain = (s.task != null ? TUNE.drainServe : TUNE.drainIdle) + q * TUNE.drainQueue * (s.id === "ana" ? 1.6 : 1);
+          s.energy = Math.max(0, s.energy - drain * STEP);
+          if (s.task == null && s.energy < 15) {
+            s.resume = s.at; go(s, "break");
+            log(`${s.name} está ${s.f ? "exausta" : "exausto"} e foi para a copa.`, "bad", s.id, "Preciso de um café");
+            continue;
+          }
+        }
+        if (s.at === "back") {
+          s.energy = Math.max(0, s.energy - 0.06 * STEP);
+          s.backAcc += STEP / factor(s);
+          // Confere as pendências pela ordem de chegada: quem já está na fila e quem ainda vai chegar hoje.
+          if (s.backAcc >= TUNE.backEvery) {
+            s.backAcc = 0;
+            const c = clients.filter((x) => !x.checked && (x.state === "waiting" || x.state === "out")).sort((a, b) => a.arrive - b.arrive)[0];
+            if (c) {
+              c.checked = true;
+              if (c.missing) {
+                c.missing = false; c.fixed = true;
+                if (c.state === "waiting") log(`${s.name} ligou para ${who(c)}: o documento que faltava chegou por e-mail.`, "good", "c" + c.id, "Mandei por e-mail!");
+                else log(`${s.name} ligou para ${c.name || "um cliente"} que vem às ${clockOf(c.arrive)}: vai trazer o documento que faltava.`, "good", s.id, "Pendência resolvida");
+              }
+            }
+          }
+          continue;
+        }
+        if (!atDesk) continue;
+
+        if (s.task == null) {
+          const f = S.desks[s.at];
+          const c = waiting().filter((x) => f === "todos" || x.service === f).sort((a, b) => a.queuedAt - b.queuedAt)[0];
+          if (c) {
+            s.task = c.id; c.state = "called"; c.desk = s.at;
+            s.phase = "call"; s.left = S.gaf ? 0.5 : 2;
+            s.miss = !S.gaf && c.distracted && r() < 0.6;
+          }
+          continue;
+        }
+        s.left -= STEP;
+        if (s.left > 0) continue;
+        const c = clients[s.task];
+        if (s.phase === "call") {
+          if (s.miss) {
+            c.state = "waiting"; c.queuedAt = t; c.losses++; c.desk = null;
+            s.task = null; s.phase = null;
+            log(`${c.name ? c.name + " não ouviu a chamada da senha " + c.ticket : "Cliente " + c.ticket + " não ouviu a chamada"} e perdeu a vez.`, "bad", "c" + c.id, "Chamaram a minha?");
+          } else {
+            s.phase = "serve"; c.state = "serving"; c.waited = t - c.arrive;
+            s.left = SERVICE[c.service].base * s.skill[c.service] * factor(s) * (s.id === "leo" && q < 3 ? 0.85 : 1) * (0.85 + r() * 0.3);
+            s.total = s.left;
+          }
+        } else finish(c, s);
+      }
+
+      for (const c of clients) {
+        if (c.state === "waiting" && t - c.arrive > c.patience) {
+          c.state = "left"; c.outcome = "left"; S.rep -= 3;
+          log(`${who(c)} cansou de esperar e foi embora depois de ${Math.round(t - c.arrive)} min.`, "bad", "c" + c.id, "Desisto!");
+        }
+      }
+
+      S.rep = Math.max(0, Math.min(100, S.rep));
+      if (t >= OPEN && !S.closed) { S.closed = true; log("Meio-dia: a porta fechou. O relógio acelera até o último atendimento.", "warn"); }
+      const busy = clients.some((c) => ["out", "waiting", "called", "serving"].includes(c.state));
+      if (t >= OPEN && !busy) S.over = true;
+      if (t >= HARD) {
+        for (const c of clients) if (["waiting", "called", "serving"].includes(c.state)) { c.state = "left"; c.outcome = "left"; S.rep -= 3; }
+        S.over = true;
+      }
+    }
+
+    function summary() {
+      const arrived = clients.filter((c) => c.state !== "out");
+      const served = clients.filter((c) => ["ok", "docs", "erro"].includes(c.outcome));
+      const n = (o) => clients.filter((c) => c.outcome === o).length;
+      const avg = served.length ? served.reduce((a, c) => a + c.waited, 0) / served.length : 0;
+      return {
+        arrived: arrived.length, ok: n("ok"), docs: n("docs"), erro: n("erro"), left: n("left"),
+        lost: clients.reduce((a, c) => a + c.losses, 0),
+        fixed: clients.filter((c) => c.fixed).length,
+        avg, max: served.reduce((a, c) => Math.max(a, c.waited), 0),
+        rep: Math.round(S.rep), credits: S.credits, actions: S.actions, firstAction: S.firstAction, end: S.t,
+      };
+    }
+
+    return { state: S, step, assign, setFilter, summary, STEP, OPEN };
+  }
+
+  return { create, SERVICE, STAFF, PLACE, DESKS, TUNE };
+})();
+</script>
+
+<!-- ===================== CASCA (só para jogar) ===================== -->
+<script>
+const $ = (s) => document.querySelector(s);
+const cv = $("#cv"), ctx = cv.getContext("2d");
+const W = 1000, H = 640;
+const GAME_PER_SEC = 1.2; // minutos de jogo por segundo real, em 1×
+const COL = { floor: "#f4efe6", tile: "#e9e1d4", wall: "#29235c", desk: "#3b5f9e", deskOff: "#b9bfcc", chair: "#d6dbe4", staff: "#e8772e", back: "#e5edf6", brk: "#f6e9d6", good: "#2e9e6b", warn: "#e0a12b", bad: "#d2493c", ink: "#26233a", muted: "#7a7689" };
+const SHIRTS = ["#5b7db1", "#8c6bb1", "#e0a458", "#6aa39b", "#b86a6a", "#4f5562", "#7f9cc0", "#2f6f8f", "#c4a3c9", "#9aa35a"];
+const SKINS = ["#f1c7a5", "#e0ac85", "#c68863", "#8d5a3b", "#6b4029"];
+
+const L = {
+  room: { x: 30, y: 30, w: 700, h: 580 },
+  door: { x: 30, y: 500 },
+  desk: { g1: 170, g2: 330, g3: 490 },
+  back: { x: 760, y: 30, w: 210, h: 260 },
+  brk: { x: 760, y: 320, w: 210, h: 290 },
+};
+const chairs = [];
+for (let row = 0; row < 5; row++) for (let col = 0; col < 7; col++) chairs.push({ x: 140 + col * 66, y: 270 + row * 62, who: null });
+
+let sim, speed = 1, layer = "none", acc = 0, last = 0, started = false, ended = false, rushed = false;
+let seed = 20261205, prev = null, realStart = 0, realFirst = null;
+const vis = new Map(); // posição desenhada de cada pessoa
+const bubbles = new Map();
+let logSeen = 0, drag = null, view = { s: 1, ox: 0, oy: 0 };
+
+function newDay(sameSeed, gaf) {
+  if (!sameSeed) seed = (Math.random() * 1e9) | 0;
+  sim = Sim.create(seed, { gaf });
+  vis.clear(); bubbles.clear(); chairs.forEach((c) => (c.who = null));
+  logSeen = 0; acc = 0; ended = false; rushed = false; realFirst = null; realStart = performance.now();
+  $("#log").innerHTML = "";
+  buildPanels();
+  setSpeed(1);
+}
+
+// ---------- painéis ----------
+function buildPanels() {
+  const st = $("#staff"); st.innerHTML = "";
+  for (const s of sim.state.staff) {
+    const el = document.createElement("div");
+    el.className = "st"; el.dataset.id = s.id;
+    el.innerHTML = `<div class="top"><b>${s.name}</b><span class="place"></span></div><div class="trait">${s.trait}</div><div class="bar"><i></i></div><div class="places">${["g1", "g2", "g3", "back", "break"].map((p) => `<button data-p="${p}">${{ g1: "G01", g2: "G02", g3: "G03", back: "Retaguarda", break: "Copa" }[p]}</button>`).join("")}</div>`;
+    el.querySelectorAll("button").forEach((b) => (b.onclick = () => act(() => sim.assign(s.id, b.dataset.p))));
+    st.append(el);
+  }
+  const dk = $("#desks"); dk.innerHTML = "";
+  for (const d of Sim.DESKS) {
+    const lab = document.createElement("label");
+    lab.innerHTML = `${Sim.PLACE[d]} <select><option value="todos">Todos</option><option value="cadastro">Só cadastro</option><option value="segunda">Só segunda via</option></select>`;
+    const sel = lab.querySelector("select");
+    sel.value = sim.state.desks[d];
+    sel.onchange = () => act(() => sim.setFilter(d, sel.value));
+    dk.append(lab);
+  }
+}
+function act(fn) { fn(); if (realFirst == null) realFirst = (performance.now() - realStart) / 1000; }
+
+function energyColor(e) { return e >= 60 ? COL.good : e >= 30 ? COL.warn : COL.bad; }
+function waitColor(m) { return m <= 10 ? COL.good : m <= 20 ? COL.warn : COL.bad; }
+const clock = (t) => { const m = Math.floor(8 * 60 + t); return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
+
+function updatePanels() {
+  const S = sim.state, sm = sim.summary();
+  $("#clock").textContent = clock(S.t);
+  $("#rep").textContent = Math.round(S.rep);
+  $("#ok").textContent = sm.ok;
+  $("#left").textContent = sm.left;
+  $("#queue").textContent = S.clients.filter((c) => c.state === "waiting").length;
+  $("#avg").textContent = sm.ok + sm.docs + sm.erro ? Math.round(sm.avg) + " min" : "–";
+  for (const s of S.staff) {
+    const el = $(`.st[data-id="${s.id}"]`);
+    el.querySelector(".place").textContent = s.at === "walk" ? "indo para " + Sim.PLACE[s.dest] : Sim.PLACE[s.at] + (s.resume ? " (pausa automática)" : "");
+    const bar = el.querySelector(".bar i");
+    bar.style.width = s.energy + "%"; bar.style.background = energyColor(s.energy);
+    el.querySelectorAll("button").forEach((b) => b.classList.toggle("here", b.dataset.p === (s.dest || s.at)));
+  }
+  while (logSeen < S.log.length) {
+    const e = S.log[logSeen++];
+    const li = document.createElement("li");
+    li.className = e.kind;
+    li.innerHTML = `<time>${clock(e.t)}</time>`;
+    li.append(e.text);
+    $("#log").prepend(li);
+    if (e.key && e.say) bubbles.set(e.key, { text: e.say, until: performance.now() + 3500, kind: e.kind });
+  }
+  while ($("#log").children.length > 60) $("#log").lastChild.remove();
+}
+
+// ---------- controles ----------
+function setSpeed(v) { speed = v; document.querySelectorAll("#speed button").forEach((b) => b.classList.toggle("on", +b.dataset.speed === v)); }
+let lastSpeed = 1;
+function togglePause() { if (speed) { lastSpeed = speed; setSpeed(0); } else setSpeed(lastSpeed); }
+function setLayer(v) {
+  layer = v;
+  document.querySelectorAll("#layers button").forEach((b) => b.classList.toggle("on", b.dataset.layer === v));
+  const lg = $("#legend");
+  lg.hidden = v === "none";
+  lg.innerHTML = v === "wait"
+    ? `<b>Espera</b><span style="--c:${COL.good}">até 10 min</span><span style="--c:${COL.warn}">até 20 min</span><span style="--c:${COL.bad}">mais de 20</span>`
+    : `<b>Energia</b><span style="--c:${COL.good}">boa</span><span style="--c:${COL.warn}">cansado</span><span style="--c:${COL.bad}">esgotado</span>`;
+}
+document.querySelectorAll("#speed button").forEach((b) => (b.onclick = () => setSpeed(+b.dataset.speed)));
+document.querySelectorAll("#layers button").forEach((b) => (b.onclick = () => setLayer(b.dataset.layer)));
+addEventListener("keydown", (e) => {
+  if (!started || ended) return;
+  if (e.code === "Space") { e.preventDefault(); togglePause(); }
+  if (e.key === "0") setLayer("none");
+  if (e.key === "1") setLayer("wait");
+  if (e.key === "2") setLayer("energy");
+});
+$("#start").onclick = () => { $("#intro").hidden = true; started = true; newDay(true, $("#gaf-intro").checked); };
+$("#again").onclick = () => { $("#end").hidden = true; newDay(true, $("#gaf-end").checked); };
+$("#other").onclick = () => { $("#end").hidden = true; newDay(false, $("#gaf-end").checked); };
+
+// ---------- arrastar ----------
+function toWorld(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left - view.ox) / view.s, y: (e.clientY - r.top - view.oy) / view.s }; }
+function zoneAt(p) {
+  for (const d of Sim.DESKS) { const x = L.desk[d]; if (p.x > x - 70 && p.x < x + 70 && p.y > 30 && p.y < 170) return d; }
+  const inR = (r) => p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h;
+  if (inR(L.back)) return "back";
+  if (inR(L.brk)) return "break";
+  return null;
+}
+cv.addEventListener("pointerdown", (e) => {
+  if (!started || ended) return;
+  const p = toWorld(e);
+  for (const s of sim.state.staff) {
+    const v = vis.get(s.id);
+    if (v && Math.hypot(v.x - p.x, v.y - p.y) < 24) { drag = { id: s.id, x: p.x, y: p.y }; cv.setPointerCapture(e.pointerId); return; }
+  }
+});
+cv.addEventListener("pointermove", (e) => {
+  const p = toWorld(e);
+  if (drag) { drag.x = p.x; drag.y = p.y; }
+  else if (sim) cv.style.cursor = sim.state.staff.some((s) => { const v = vis.get(s.id); return v && Math.hypot(v.x - p.x, v.y - p.y) < 24; }) ? "grab" : "default";
+});
+cv.addEventListener("pointerup", () => {
+  if (!drag) return;
+  const z = zoneAt(drag);
+  if (z) act(() => sim.assign(drag.id, z));
+  drag = null;
+});
+
+// ---------- onde cada um deveria estar ----------
+function staffSpot(s, i) {
+  const place = s.at === "walk" ? s.dest : s.at;
+  if (Sim.DESKS.includes(place)) return { x: L.desk[place], y: 62 };
+  if (place === "back") return { x: L.back.x + 50 + i * 55, y: L.back.y + 170 };
+  return { x: L.brk.x + 50 + i * 55, y: L.brk.y + 180 };
+}
+function clientSpot(c) {
+  if (c.state === "called" || c.state === "serving") return { x: L.desk[c.desk], y: 140 };
+  if (c.state === "waiting") {
+    let ch = chairs.find((k) => k.who === c.id);
+    if (!ch) { ch = chairs.find((k) => k.who == null); if (ch) ch.who = c.id; }
+    return ch ? { x: ch.x, y: ch.y } : { x: 80, y: 420 - (c.id % 6) * 26 };
+  }
+  return { x: L.door.x - 30, y: L.door.y };
+}
+function stepVis(dt) {
+  const S = sim.state;
+  for (const k of chairs) if (k.who != null && S.clients[k.who].state !== "waiting") k.who = null;
+  const v = 240 * Math.max(1, speed);
+  const moveTo = (key, target, start) => {
+    let p = vis.get(key);
+    if (!p) { p = { ...start }; vis.set(key, p); }
+    const dx = target.x - p.x, dy = target.y - p.y, d = Math.hypot(dx, dy);
+    const k = Math.min(1, (v * dt) / (d || 1));
+    p.x += dx * k; p.y += dy * k;
+    return p;
+  };
+  S.staff.forEach((s, i) => moveTo(s.id, staffSpot(s, i), staffSpot(s, i)));
+  for (const c of S.clients) {
+    if (c.state === "out") continue;
+    const key = "c" + c.id;
+    if (c.state === "done" || c.state === "left") {
+      const p = vis.get(key);
+      if (!p || p.gone) continue;
+      moveTo(key, clientSpot(c), p);
+      if (Math.hypot(p.x - (L.door.x - 30), p.y - L.door.y) < 4) p.gone = true;
+      continue;
+    }
+    moveTo(key, clientSpot(c), { x: L.door.x - 30, y: L.door.y });
+  }
+}
+
+// ---------- desenho ----------
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function text(t, x, y, { size = 12, color = COL.ink, weight = 400, align = "center" } = {}) {
+  ctx.font = `${weight} ${size}px system-ui, "Segoe UI", sans-serif`; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = "middle"; ctx.fillText(t, x, y);
+}
+function bubble(x, y, t, kind) {
+  ctx.font = `600 12px system-ui, "Segoe UI", sans-serif`;
+  const w = ctx.measureText(t).width + 14;
+  rr(x - w / 2, y - 30, w, 22, 8); ctx.fillStyle = "#fff"; ctx.fill();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = kind === "bad" ? COL.bad : kind === "good" ? COL.good : kind === "warn" ? COL.warn : "#9a96a8"; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x - 5, y - 8); ctx.lineTo(x + 5, y - 8); ctx.lineTo(x, y - 2); ctx.closePath(); ctx.fillStyle = "#fff"; ctx.fill();
+  text(t, x, y - 19, { size: 12, weight: 600 });
+}
+function person(x, y, shirt, skin, r = 11) {
+  ctx.beginPath(); ctx.ellipse(x, y + r * 0.9, r * 1.05, r * 0.45, 0, 0, Math.PI * 2); ctx.fillStyle = "rgba(0,0,0,.08)"; ctx.fill();
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = shirt; ctx.fill();
+  ctx.beginPath(); ctx.arc(x, y - 1, r * 0.52, 0, Math.PI * 2); ctx.fillStyle = skin; ctx.fill();
+}
+
+function draw(now) {
+  const S = sim.state;
+  const dpr = devicePixelRatio || 1, cw = cv.clientWidth, ch = cv.clientHeight;
+  if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
+  view.s = Math.min(cw / W, (ch - 56) / H); view.ox = (cw - W * view.s) / 2; view.oy = Math.max(8, (ch - 56 - H * view.s) / 2);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cw, ch);
+  ctx.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * view.ox, dpr * view.oy);
+
+  // piso e paredes
+  const R = L.room;
+  ctx.fillStyle = COL.floor; ctx.fillRect(R.x, R.y, R.w, R.h);
+  ctx.strokeStyle = COL.tile; ctx.lineWidth = 1;
+  for (let x = R.x; x <= R.x + R.w; x += 40) { ctx.beginPath(); ctx.moveTo(x, R.y); ctx.lineTo(x, R.y + R.h); ctx.stroke(); }
+  for (let y = R.y; y <= R.y + R.h; y += 40) { ctx.beginPath(); ctx.moveTo(R.x, y); ctx.lineTo(R.x + R.w, y); ctx.stroke(); }
+  ctx.fillStyle = COL.back; ctx.fillRect(L.back.x, L.back.y, L.back.w, L.back.h);
+  ctx.fillStyle = COL.brk; ctx.fillRect(L.brk.x, L.brk.y, L.brk.w, L.brk.h);
+  ctx.strokeStyle = COL.wall; ctx.lineWidth = 8; ctx.lineCap = "square";
+  const wall = (pts) => { ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]); ctx.stroke(); };
+  wall([R.x, L.door.y - 34, R.x, R.y, 970, R.y, 970, 610, R.x, 610, R.x, L.door.y + 34]);
+  wall([R.x + R.w + 15, R.y, R.x + R.w + 15, 120]); wall([R.x + R.w + 15, 200, R.x + R.w + 15, 440]); wall([R.x + R.w + 15, 520, R.x + R.w + 15, 610]);
+  wall([L.back.x, L.back.y + L.back.h + 15, 970, L.back.y + L.back.h + 15]);
+  text("ENTRADA", R.x + 34, L.door.y, { size: 11, color: COL.muted, weight: 600 });
+  text("RETAGUARDA", L.back.x + L.back.w / 2, L.back.y + 26, { size: 12, color: COL.wall, weight: 700 });
+  text("liga para a fila e resolve documentos", L.back.x + L.back.w / 2, L.back.y + 44, { size: 11, color: COL.muted });
+  rr(L.back.x + 30, L.back.y + 110, 150, 30, 6); ctx.fillStyle = "#c9d6e6"; ctx.fill();
+  text("COPA", L.brk.x + L.brk.w / 2, L.brk.y + 26, { size: 12, color: COL.wall, weight: 700 });
+  text("recupera energia", L.brk.x + L.brk.w / 2, L.brk.y + 44, { size: 11, color: COL.muted });
+  rr(L.brk.x + 140, L.brk.y + 80, 44, 54, 6); ctx.fillStyle = "#8a6a52"; ctx.fill(); text("café", L.brk.x + 162, L.brk.y + 107, { size: 10, color: "#fff", weight: 600 });
+  ctx.beginPath(); ctx.arc(L.brk.x + 90, L.brk.y + 200, 36, 0, Math.PI * 2); ctx.fillStyle = "#e6d3b8"; ctx.fill();
+
+  // TV
+  rr(570, 40, 140, 66, 8); ctx.fillStyle = S.gaf ? "#13213f" : "#3a3a44"; ctx.fill();
+  if (S.gaf) {
+    const calling = S.staff.find((s) => s.phase === "call");
+    const c = calling ? S.clients[calling.task] : null;
+    text("SENHA", 640, 58, { size: 10, color: "#9fb4d6", weight: 600 });
+    text(c ? `${c.ticket} → ${Sim.PLACE[c.desk].replace("Guichê ", "G")}` : "—", 640, 82, { size: 18, color: "#fff", weight: 700 });
+  } else text("TV desligada", 640, 73, { size: 11, color: "#8d8b99" });
+
+  // cadeiras e camada de espera
+  for (const k of chairs) {
+    if (layer === "wait" && k.who != null) {
+      const c = S.clients[k.who], m = S.t - c.arrive;
+      rr(k.x - 26, k.y - 26, 52, 52, 8); ctx.globalAlpha = 0.45; ctx.fillStyle = waitColor(m); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    rr(k.x - 14, k.y - 12, 28, 26, 6); ctx.fillStyle = COL.chair; ctx.fill();
+  }
+
+  // guichês
+  for (const d of Sim.DESKS) {
+    const x = L.desk[d];
+    const here = S.staff.find((s) => s.at === d);
+    if (drag) { rr(x - 70, 30, 140, 140, 10); ctx.setLineDash([6, 5]); ctx.lineWidth = 2; ctx.strokeStyle = zoneAt(drag) === d ? COL.staff : "#c9c2b5"; ctx.stroke(); ctx.setLineDash([]); }
+    rr(x - 58, 86, 116, 26, 6); ctx.fillStyle = here ? COL.desk : COL.deskOff; ctx.fill();
+    const f = S.desks[d];
+    text(Sim.PLACE[d].toUpperCase() + (f === "todos" ? "" : f === "cadastro" ? " · CADASTRO" : " · 2ª VIA"), x, 99, { size: 10, color: "#fff", weight: 700 });
+    if (!here) text("fechado", x, 124, { size: 11, color: COL.muted });
+  }
+  if (drag) for (const r of [L.back, L.brk]) { rr(r.x + 6, r.y + 6, r.w - 12, r.h - 12, 10); ctx.setLineDash([6, 5]); ctx.lineWidth = 2; ctx.strokeStyle = zoneAt(drag) === (r === L.back ? "back" : "break") ? COL.staff : "#c9c2b5"; ctx.stroke(); ctx.setLineDash([]); }
+
+  // clientes
+  for (const c of S.clients) {
+    const p = vis.get("c" + c.id);
+    if (!p || p.gone) continue;
+    person(p.x, p.y, SHIRTS[c.id % SHIRTS.length], SKINS[(c.id * 7) % SKINS.length]);
+    if (c.name) text(c.name, p.x, p.y + 20, { size: 10, color: COL.ink, weight: 600 });
+    if (layer === "wait" && c.state === "waiting") text(Math.round(S.t - c.arrive) + "'", p.x + 17, p.y - 14, { size: 10, color: COL.ink, weight: 700 });
+    if (c.state === "waiting" && (S.t - c.arrive) / c.patience > 0.7 && !bubbles.has("c" + c.id)) {
+      ctx.beginPath(); ctx.arc(p.x + 11, p.y - 11, 7, 0, Math.PI * 2); ctx.fillStyle = COL.bad; ctx.fill(); text("!", p.x + 11, p.y - 11, { size: 11, color: "#fff", weight: 800 });
+    }
+  }
+
+  // atendentes
+  S.staff.forEach((s) => {
+    const p = drag && drag.id === s.id ? drag : vis.get(s.id);
+    if (!p) return;
+    if (layer === "energy") { ctx.beginPath(); ctx.arc(p.x, p.y, 25, 0, Math.PI * 2); ctx.fillStyle = energyColor(s.energy); ctx.globalAlpha = 0.3; ctx.fill(); ctx.globalAlpha = 1; }
+    person(p.x, p.y, COL.staff, s.id === "leo" ? "#c68863" : s.id === "ana" ? "#f1c7a5" : "#8d5a3b", 16);
+    text(s.name, p.x, p.y + 27, { size: 11, color: COL.wall, weight: 700 });
+    if (s.phase === "serve" && s.total) {
+      ctx.beginPath(); ctx.arc(p.x, p.y, 20, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - s.left / s.total)); ctx.strokeStyle = COL.desk; ctx.lineWidth = 3; ctx.stroke();
+    }
+    if (layer === "energy") {
+      rr(p.x - 20, p.y - 34, 40, 7, 3); ctx.fillStyle = "#fff"; ctx.fill();
+      rr(p.x - 20, p.y - 34, 40 * (s.energy / 100), 7, 3); ctx.fillStyle = energyColor(s.energy); ctx.fill();
+      text(Math.round(s.energy) + "%", p.x + 32, p.y - 30, { size: 10, color: COL.ink, weight: 700 });
+    } else if (s.energy < 30 && !bubbles.has(s.id)) text("zz", p.x + 18, p.y - 18, { size: 12, color: COL.muted, weight: 700 });
+    if (s.phase === "call" && !S.gaf && !bubbles.has(s.id)) bubble(p.x, p.y - 14, `Senha ${S.clients[s.task].ticket}!`, "info");
+  });
+
+  // balões
+  for (const [key, b] of bubbles) {
+    if (now > b.until) { bubbles.delete(key); continue; }
+    const p = vis.get(key);
+    if (p && !p.gone) bubble(p.x, p.y - (key.startsWith("c") ? 10 : 14), b.text, b.kind);
+  }
+}
+
+function showEnd() {
+  ended = true;
+  const sm = sim.summary();
+  const first = realFirst == null ? "nenhuma" : Math.round(realFirst) + " s";
+  const rows = [
+    ["Chegaram", sm.arrived, prev?.arrived],
+    ["Resolveram", sm.ok, prev?.ok],
+    ["Saíram sem resolver (documento)", sm.docs, prev?.docs],
+    ["Erros por cansaço", sm.erro, prev?.erro],
+    ["Desistiram de esperar", sm.left, prev?.left],
+    ["Vezes que alguém perdeu a vez", sm.lost, prev?.lost],
+    ["Documentos resolvidos pela retaguarda", sm.fixed, prev?.fixed],
+    ["Espera média", Math.round(sm.avg) + " min", prev && Math.round(prev.avg) + " min"],
+    ["Maior espera", Math.round(sm.max) + " min", prev && Math.round(prev.max) + " min"],
+    ["Reputação", sm.rep, prev?.rep],
+    ["Decisões tomadas", sm.actions, prev?.actions],
+    ["Primeira decisão (tempo real)", first, prev?.first],
+  ];
+  $("#sum").innerHTML = `<thead><tr><th></th><th>Esta partida${sim.state.gaf ? " · GAF" : ""}</th>${prev ? `<th>Anterior${prev.gaf ? " · GAF" : ""}</th>` : ""}</tr></thead><tbody>` +
+    rows.map(([k, a, b]) => `<tr><td>${k}</td><td>${a}</td>${prev ? `<td>${b ?? "–"}</td>` : ""}</tr>`).join("") + "</tbody>";
+  $("#end-lead").textContent = sm.left > 4 ? "A fila venceu desta vez. Veja onde ela travou e tente de novo." : sm.rep >= 70 ? "A unidade fluiu. Dá para fazer melhor com outra escala?" : "A unidade sobreviveu ao pico, com tropeços.";
+  $("#gaf-end").checked = sim.state.gaf;
+  prev = { ...sm, first, gaf: sim.state.gaf };
+  $("#end").hidden = false;
+}
+
+function frame(now) {
+  const dt = Math.max(0, Math.min(0.1, (now - last) / 1000 || 0));
+  last = now;
+  if (sim) {
+    if (started && !ended && speed) {
+      acc += dt * speed * GAME_PER_SEC;
+      let n = 0;
+      while (acc >= sim.STEP && n++ < 200) { sim.step(); acc -= sim.STEP; }
+      // Porta fechada: o resto da fila passa em 4×, para não gastar o tempo de quem joga.
+      if (sim.state.closed && !rushed) { rushed = true; if (speed < 4) setSpeed(4); }
+      if (sim.state.over) showEnd();
+    }
+    stepVis(dt);
+    updatePanels();
+    draw(now);
+  }
+  requestAnimationFrame(frame);
+}
+sim = Sim.create(seed, { gaf: false });
+buildPanels();
+setLayer("none");
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
